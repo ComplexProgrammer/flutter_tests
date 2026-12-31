@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tests/core/l10n.dart';
 import 'package:flutter_tests/data/models.dart';
 import 'package:flutter_tests/widgets/common.dart';
+import 'package:flutter_tests/widgets/metro.dart';
 import 'package:flutter_tests/widgets/question_view.dart';
 
 enum ReviewFilter { wrong, skipped, all }
@@ -37,12 +38,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   List<Question> get _items => widget.questions.where((q) {
-        return switch (_filter) {
-          ReviewFilter.all => true,
-          ReviewFilter.wrong => _isWrong(q),
-          ReviewFilter.skipped => !widget.picks.containsKey(q.id),
-        };
-      }).toList();
+    return switch (_filter) {
+      ReviewFilter.all => true,
+      ReviewFilter.wrong => _isWrong(q),
+      ReviewFilter.skipped => !widget.picks.containsKey(q.id),
+    };
+  }).toList();
 
   @override
   void dispose() {
@@ -54,21 +55,31 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     final items = _items;
     final wrongCount = widget.questions.where(_isWrong).length;
-    final skippedCount =
-        widget.questions.where((q) => !widget.picks.containsKey(q.id)).length;
+    final skippedCount = widget.questions
+        .where((q) => !widget.picks.containsKey(q.id))
+        .length;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('review_title'))),
       body: Column(
         children: [
+          PageHeader(title: context.tr('review_title')),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
               children: [
                 for (final (f, label) in [
-                  (ReviewFilter.wrong, '${context.tr('legend_wrong')} ($wrongCount)'),
-                  (ReviewFilter.skipped, '${context.tr('legend_empty')} ($skippedCount)'),
-                  (ReviewFilter.all, '${context.tr('filter_all')} (${widget.questions.length})'),
+                  (
+                    ReviewFilter.wrong,
+                    '${context.tr('legend_wrong')} ($wrongCount)',
+                  ),
+                  (
+                    ReviewFilter.skipped,
+                    '${context.tr('legend_empty')} ($skippedCount)',
+                  ),
+                  (
+                    ReviewFilter.all,
+                    '${context.tr('filter_all')} (${widget.questions.length})',
+                  ),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -91,7 +102,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
             child: items.isEmpty
                 ? EmptyView(
                     icon: Icons.celebration_rounded,
-                    text: context.tr('review_empty'))
+                    text: context.tr('review_empty'),
+                  )
                 : PageView.builder(
                     controller: _page,
                     itemCount: items.length,
@@ -101,11 +113,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       final number = widget.questions.indexOf(q) + 1;
                       final skipped = !widget.picks.containsKey(q.id);
                       return QuestionView(
-                        header: context.tr('question_of', {
+                        header:
+                            context.tr('question_of', {
                               'n': '$number',
-                              'total': '${widget.questions.length}'
+                              'total': '${widget.questions.length}',
                             }) +
-                            (skipped ? ' · ${context.tr('legend_empty')}' : ''),
+                            (skipped ? ', ${context.tr('legend_empty')}' : ''),
                         question: q,
                         options: widget.options[q.id] ?? const [],
                         // Skipped questions still show the right answer.
@@ -128,13 +141,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           ? null
                           : () => _page.previousPage(
                               duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeOut),
+                              curve: Curves.easeOut,
+                            ),
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                     Expanded(
-                      child: Text('${_index + 1} / ${items.length}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text(
+                        '${_index + 1} / ${items.length}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                     IconButton.outlined(
                       tooltip: context.tr('next_question'),
@@ -142,7 +158,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           ? null
                           : () => _page.nextPage(
                               duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeOut),
+                              curve: Curves.easeOut,
+                            ),
                       icon: const Icon(Icons.arrow_forward_rounded),
                     ),
                   ],

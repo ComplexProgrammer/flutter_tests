@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tests/data/api.dart';
 import 'package:flutter_tests/widgets/common.dart';
 
@@ -8,7 +8,7 @@ mixin ApiLoader<W extends StatefulWidget, T> on State<W> {
   Object? error;
   bool loading = true;
 
-  Future<ApiResult<T>> fetch();
+  Future<ApiResult<T>> fetch({bool force = false});
 
   @override
   void initState() {
@@ -16,13 +16,13 @@ mixin ApiLoader<W extends StatefulWidget, T> on State<W> {
     reload();
   }
 
-  Future<void> reload() async {
+  Future<void> reload({bool force = false}) async {
     setState(() {
       loading = result == null;
       error = null;
     });
     try {
-      final r = await fetch();
+      final r = await fetch(force: force);
       if (!mounted) return;
       setState(() => result = r);
     } catch (e) {
@@ -49,8 +49,8 @@ mixin ApiLoader<W extends StatefulWidget, T> on State<W> {
   }
 
   Widget offlineSliver() => SliverToBoxAdapter(
-        child: result?.fromCache == true
-            ? const OfflineBanner()
-            : const SizedBox.shrink(),
-      );
+    child: result?.fromCache == true
+        ? const OfflineBanner()
+        : const SizedBox.shrink(),
+  );
 }

@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tests/core/app_state.dart';
 import 'package:flutter_tests/core/l10n.dart';
 import 'package:flutter_tests/core/theme.dart';
 import 'package:flutter_tests/features/home_screen.dart';
+import 'package:flutter_tests/features/shell.dart';
+import 'package:flutter_tests/widgets/metro.dart';
 
-/// First-launch intro: pick a language, then three short feature slides.
+/// Birinchi ochilish: til va sinf, boshqa savol yoʻq.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -13,120 +15,140 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _page = PageController();
-  int _index = 0;
+  static const grades = [5, 6, 7, 8, 9, 10, 11];
+  bool _gradeStep = false;
 
-  static const _slides = [
-    (Icons.translate_rounded, 'onb_lang_title', 'onb_lang_text'),
-    (Icons.school_rounded, 'onb1_title', 'onb1_text'),
-    (Icons.timer_rounded, 'onb2_title', 'onb2_text'),
-    (Icons.insights_rounded, 'onb3_title', 'onb3_text'),
-  ];
-
-  void _finish() {
-    AppState.instance.setOnboardingSeen();
-    Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()));
+  void _finish(int grade) {
+    AppState.instance
+      ..setGrade(grade)
+      ..setOnboardingSeen();
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => const Shell()));
   }
 
   @override
-  void dispose() {
-    _page.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final last = _index == _slides.length - 1;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_gradeStep,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) setState(() => _gradeStep = false);
+    },
+    child: Scaffold(
+      body: ListenableBuilder(
+        listenable: AppState.instance,
+        builder: (context, _) => Column(
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                  onPressed: _finish, child: Text(context.tr('skip'))),
-            ),
-            Expanded(
-              child: PageView.builder(
-                controller: _page,
-                itemCount: _slides.length,
-                onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (context, i) {
-                  final (icon, title, text) = _slides[i];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(32),
-                          decoration: BoxDecoration(
-                            color: context.colors.primary.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(icon,
-                              size: 72, color: context.colors.primary),
-                        ),
-                        const SizedBox(height: 32),
-                        Text(context.tr(title),
-                            textAlign: TextAlign.center,
-                            style: context.text.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 12),
-                        Text(context.tr(text),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: context.mutedText,
-                                fontSize: 16,
-                                height: 1.4)),
-                        if (i == 0) ...[
-                          const SizedBox(height: 24),
-                          const LanguagePicker(),
-                        ],
-                      ],
+            SignHeader(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    context.tr('app_name'),
+                    style: const TextStyle(
+                      fontSize: 32,
+                      height: 1.1,
+                      letterSpacing: -0.6,
+                      fontWeight: FontWeight.w800,
                     ),
-                  );
-                },
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    context.tr('goal_start'),
+                    style: const TextStyle(color: kOnNight, fontSize: 17),
+                  ),
+                  const SizedBox(height: 22),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Train(
+                        windows: [
+                          for (var i = 0; i < kDailyGoal; i++)
+                            i < (_gradeStep ? 7 : 4) ? Win.on : Win.off,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                _slides.length,
-                (i) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.all(4),
-                  height: 8,
-                  width: i == _index ? 24 : 8,
-                  decoration: BoxDecoration(
-                    color: i == _index
-                        ? context.colors.primary
-                        : context.colors.outlineVariant,
-                    borderRadius: BorderRadius.circular(4),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                child: Narrow(
+                  child: _gradeStep ? _grade(context) : _language(context),
+                ),
+              ),
+            ),
+            if (!_gradeStep)
+              SafeArea(
+                top: false,
+                child: Narrow(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => setState(() => _gradeStep = true),
+                        child: Text(context.tr('next')),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: last
-                      ? _finish
-                      : () => _page.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOut),
-                  child: Text(context.tr(last ? 'start' : 'next')),
-                ),
-              ),
-            ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _heading(BuildContext context, String title, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.tr(title),
+          style: const TextStyle(
+            fontSize: 25,
+            height: 1.15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          context.tr(text),
+          style: TextStyle(color: context.mutedText, fontSize: 16, height: 1.4),
+        ),
+      ],
+    ),
+  );
+
+  Widget _language(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _heading(context, 'onb_lang_title', 'onb_lang_text'),
+      const LanguagePicker(),
+    ],
+  );
+
+  Widget _grade(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _heading(context, 'onb_grade_title', 'onb_grade_text'),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final g in grades)
+            GradeButton(
+              label: context.tr('grade_n', {'n': '$g'}),
+              selected: AppState.instance.grade == g,
+              onTap: () => _finish(g),
+            ),
+        ],
+      ),
+    ],
+  );
 }
 
 class LanguagePicker extends StatelessWidget {
@@ -135,17 +157,25 @@ class LanguagePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppState.instance;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
-      children: AppLang.values
-          .map((l) => ChoiceChip(
-                label: Text(l.label),
-                selected: state.lang == l,
-                onSelected: (_) => state.setLang(l),
-              ))
-          .toList(),
+    return RadioGroup<AppLang>(
+      groupValue: state.lang,
+      onChanged: (v) => state.setLang(v!),
+      child: Column(
+        children: [
+          for (final l in AppLang.menu)
+            RadioListTile<AppLang>(
+              value: l,
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                l.label.replaceAll('ʻ', '‘'),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

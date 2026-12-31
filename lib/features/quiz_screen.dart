@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tests/core/app_state.dart';
 import 'package:flutter_tests/core/l10n.dart';
+import 'package:flutter_tests/core/reminders.dart';
 import 'package:flutter_tests/core/services.dart';
 import 'package:flutter_tests/core/theme.dart';
 import 'package:flutter_tests/data/api.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_tests/data/models.dart';
 import 'package:flutter_tests/features/result_screen.dart';
 import 'package:flutter_tests/features/settings_screen.dart';
 import 'package:flutter_tests/widgets/common.dart';
+import 'package:flutter_tests/widgets/metro.dart';
 import 'package:flutter_tests/widgets/question_view.dart';
 
 /// Seconds per question in exam mode.
@@ -33,8 +35,12 @@ class _ModeSheet extends StatelessWidget {
   void _open(BuildContext context, QuizMode mode, {bool restart = false}) {
     Navigator.pop(context);
     if (restart) AppState.instance.resetTopic(ref.topic.id);
-    Navigator.push(parent,
-        MaterialPageRoute(builder: (_) => QuizScreen(ref: ref, mode: mode)));
+    Navigator.push(
+      parent,
+      MaterialPageRoute(
+        builder: (_) => QuizScreen(ref: ref, mode: mode),
+      ),
+    );
   }
 
   @override
@@ -51,14 +57,19 @@ class _ModeSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(ref.topic.name.of(s.lang),
-                textAlign: TextAlign.center,
-                style: context.text.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              ref.topic.name.study(s.lang),
+              textAlign: TextAlign.center,
+              style: context.text.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text('${ref.group.name.of(s.lang)} · ${ref.book.name.of(s.lang)}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.mutedText)),
+            Text(
+              '${ref.group.name.of(s.lang)}, ${ref.book.name.of(s.lang)}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.mutedText),
+            ),
             const SizedBox(height: 20),
             if (p.started && !p.completed)
               _option(
@@ -67,8 +78,10 @@ class _ModeSheet extends StatelessWidget {
                 color: context.colors.primary,
                 title: context.tr('continue_test'),
                 subtitle: p.total > 0
-                    ? context.tr('status_progress',
-                        {'answered': '${p.answered}', 'total': '${p.total}'})
+                    ? context.tr('status_progress', {
+                        'answered': '${p.answered}',
+                        'total': '${p.total}',
+                      })
                     : null,
                 onTap: () => _open(context, QuizMode.practice),
                 filled: true,
@@ -77,24 +90,31 @@ class _ModeSheet extends StatelessWidget {
               _option(
                 context,
                 icon: Icons.fact_check_rounded,
-                color: kSuccessColor,
+                color: context.right,
                 title: context.tr('review_answers'),
-                subtitle: context.tr('status_done', {'percent': '${p.percent}'}),
+                subtitle: context.tr('status_done', {
+                  'percent': '${p.percent}',
+                }),
                 onTap: () => _open(context, QuizMode.practice),
                 filled: true,
               ),
             _option(
               context,
-              icon: p.started ? Icons.restart_alt_rounded : Icons.school_rounded,
-              color: kSuccessColor,
-              title: context.tr(p.started ? 'restart_practice' : 'mode_practice'),
+              icon: p.started
+                  ? Icons.restart_alt_rounded
+                  : Icons.school_rounded,
+              color: context.right,
+              title: context.tr(
+                p.started ? 'restart_practice' : 'mode_practice',
+              ),
               subtitle: context.tr('mode_practice_desc'),
-              onTap: () => _open(context, QuizMode.practice, restart: p.started),
+              onTap: () =>
+                  _open(context, QuizMode.practice, restart: p.started),
             ),
             _option(
               context,
               icon: Icons.timer_rounded,
-              color: kWarningColor,
+              color: context.warn,
               title: context.tr('mode_exam'),
               subtitle: examMinutes == null
                   ? context.tr('mode_exam_desc')
@@ -107,13 +127,15 @@ class _ModeSheet extends StatelessWidget {
     );
   }
 
-  Widget _option(BuildContext context,
-      {required IconData icon,
-      required Color color,
-      required String title,
-      String? subtitle,
-      required VoidCallback onTap,
-      bool filled = false}) {
+  Widget _option(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String title,
+    String? subtitle,
+    required VoidCallback onTap,
+    bool filled = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -141,13 +163,21 @@ class _ModeSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 16)),
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
                       if (subtitle != null)
-                        Text(subtitle,
-                            style: TextStyle(
-                                color: context.mutedText, fontSize: 13)),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            color: context.mutedText,
+                            fontSize: 13,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -212,7 +242,7 @@ class _QuizScreenState extends State<QuizScreen> {
     try {
       final res = await Api.quiz(_topicId, forceRefresh: force);
       if (!mounted) return;
-      final data = res.data;
+      final data = widget.ref.book.isEnglish ? res.data.latin : res.data;
       final questions = List.of(data.questions);
       final options = <int, List<Answer>>{};
       final rnd = Random(DateTime.now().millisecondsSinceEpoch);
@@ -222,7 +252,7 @@ class _QuizScreenState extends State<QuizScreen> {
         if (_state.shuffleAnswers || _exam) list.shuffle(rnd);
         options[q.id] = list;
       }
-      _state.setTopicTotal(_topicId, questions.length);
+      _state.setTopicQuestions(_topicId, {for (final q in questions) q.id});
 
       var start = 0;
       if (!_exam) {
@@ -249,8 +279,8 @@ class _QuizScreenState extends State<QuizScreen> {
           setState(() => _remaining--);
           if (_remaining <= 0) {
             _timer?.cancel();
-            ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(context.tr('time_up'))));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(context.tr('time_up'))));
             _finish(force: true);
           }
         });
@@ -265,12 +295,16 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   void _showCompletedHint() {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(context.tr('topic_completed_hint')),
-      duration: const Duration(seconds: 6),
-      action: SnackBarAction(
-          label: context.tr('see_result'), onPressed: () => _finish(force: true)),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.tr('topic_completed_hint')),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: context.tr('see_result'),
+          onPressed: () => _finish(force: true),
+        ),
+      ),
+    );
   }
 
   int? _picked(Question q) =>
@@ -306,8 +340,11 @@ class _QuizScreenState extends State<QuizScreen> {
 
   void _goTo(int i) {
     _autoNext?.cancel();
-    _page.animateToPage(i,
-        duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    _page.animateToPage(
+      i,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _finish({bool force = false}) async {
@@ -322,17 +359,22 @@ class _QuizScreenState extends State<QuizScreen> {
           content: Text(ctx.tr('finish_confirm_text', {'n': '$unanswered'})),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(ctx.tr('keep_going'))),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.tr('keep_going')),
+            ),
             FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(ctx.tr('finish'))),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.tr('finish')),
+            ),
           ],
         ),
       );
       if (ok != true || !mounted) return;
     }
     _finished = true;
+    unawaited(
+      Reminders.refresh(),
+    ); // maqsad bajarilsa, bugungi eslatma kerak emas
     _timer?.cancel();
     _autoNext?.cancel();
     _watch.stop();
@@ -355,8 +397,7 @@ class _QuizScreenState extends State<QuizScreen> {
       seconds: _watch.elapsed.inSeconds,
       date: DateTime.now(),
     );
-    _state.addResult(record,
-        answeredOutsidePractice: _exam ? picks.length : 0);
+    _state.addResult(record, answeredOutsidePractice: _exam ? picks.length : 0);
     if (!_exam && picks.length == _questions.length) _state.clearLastSession();
 
     Navigator.pushReplacement(
@@ -381,12 +422,13 @@ class _QuizScreenState extends State<QuizScreen> {
         content: Text(ctx.tr('exit_exam_text')),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('keep_going'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('keep_going')),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tr('exit'),
-                  style: const TextStyle(color: kErrorColor))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('exit'), style: TextStyle(color: ctx.wrong)),
+          ),
         ],
       ),
     );
@@ -401,11 +443,13 @@ class _QuizScreenState extends State<QuizScreen> {
         content: Text(ctx.tr('restart_confirm')),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('cancel'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('cancel')),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tr('restart'))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('restart')),
+          ),
         ],
       ),
     );
@@ -424,8 +468,8 @@ class _QuizScreenState extends State<QuizScreen> {
       context,
       '${context.tr('report_subject')} #${q.id}',
       '${widget.ref.group.name.of(lang)} / ${widget.ref.book.name.of(lang)} / '
-      '${widget.ref.topic.name.of(lang)}\n'
-      '#${q.id}: ${q.text.of(lang)}\n\n${context.tr('report_body')}\n',
+          '${widget.ref.topic.name.study(lang)}\n'
+          '#${q.id}: ${q.text.study(lang)}\n\n${context.tr('report_body')}\n',
     );
   }
 
@@ -469,161 +513,140 @@ class _QuizScreenState extends State<QuizScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            children: [
-              Text(widget.ref.topic.name.of(lang),
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(context.tr(_exam ? 'mode_exam' : 'mode_practice'),
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: context.mutedText,
-                      fontWeight: FontWeight.w500)),
-            ],
-          ),
-          actions: [
-            if (_exam && !_loading && _error == null) _timerChip(context),
-            if (_questions.isNotEmpty)
-              IconButton(
-                tooltip: context.tr('all_questions'),
-                icon: const Icon(Icons.grid_view_rounded),
-                onPressed: _openGrid,
-              ),
-            PopupMenuButton<String>(
-              onSelected: (v) {
-                switch (v) {
-                  case 'report':
-                    _report();
-                  case 'restart':
-                    _restart();
-                  case 'settings':
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const SettingsScreen()));
-                  case 'finish':
-                    _finish();
-                }
-              },
-              itemBuilder: (ctx) => [
+        body: Column(
+          children: [
+            PageHeader(
+              title: widget.ref.topic.name.study(lang),
+              subtitle:
+                  '${widget.ref.book.name.of(lang)}, '
+                  '${context.tr(_exam ? 'mode_exam' : 'mode_practice')}',
+              bottom: _questions.isEmpty ? null : _windows(context),
+              actions: [
+                if (_exam && !_loading && _error == null) _timerChip(context),
                 if (_questions.isNotEmpty)
-                  PopupMenuItem(
-                      value: 'finish',
-                      child: _menuRow(Icons.flag_rounded, ctx.tr('finish'))),
-                if (!_exam && _questions.isNotEmpty)
-                  PopupMenuItem(
-                      value: 'restart',
-                      child: _menuRow(
-                          Icons.restart_alt_rounded, ctx.tr('restart'))),
-                if (_questions.isNotEmpty)
-                  PopupMenuItem(
-                      value: 'report',
-                      child: _menuRow(
-                          Icons.report_gmailerrorred_rounded, ctx.tr('report'))),
-                PopupMenuItem(
-                    value: 'settings',
-                    child: _menuRow(Icons.tune_rounded, ctx.tr('settings'))),
+                  IconButton(
+                    tooltip: context.tr('all_questions'),
+                    icon: const Icon(Icons.grid_view_rounded),
+                    onPressed: _openGrid,
+                  ),
+                PopupMenuButton<String>(
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'report':
+                        _report();
+                      case 'restart':
+                        _restart();
+                      case 'settings':
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SettingsScreen(back: true),
+                          ),
+                        );
+                      case 'finish':
+                        _finish();
+                    }
+                  },
+                  itemBuilder: (ctx) => [
+                    if (_questions.isNotEmpty)
+                      PopupMenuItem(
+                        value: 'finish',
+                        child: _menuRow(Icons.flag_rounded, ctx.tr('finish')),
+                      ),
+                    if (!_exam && _questions.isNotEmpty)
+                      PopupMenuItem(
+                        value: 'restart',
+                        child: _menuRow(
+                          Icons.restart_alt_rounded,
+                          ctx.tr('restart'),
+                        ),
+                      ),
+                    if (_questions.isNotEmpty)
+                      PopupMenuItem(
+                        value: 'report',
+                        child: _menuRow(
+                          Icons.report_gmailerrorred_rounded,
+                          ctx.tr('report'),
+                        ),
+                      ),
+                    PopupMenuItem(
+                      value: 'settings',
+                      child: _menuRow(Icons.tune_rounded, ctx.tr('settings')),
+                    ),
+                  ],
+                ),
               ],
             ),
+            Expanded(child: _body(context)),
           ],
         ),
-        body: _body(context),
         bottomNavigationBar: _questions.isEmpty ? null : _bottomBar(context),
       ),
     );
   }
 
-  Widget _menuRow(IconData icon, String text) => Row(children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 12),
-        Text(text),
-      ]);
+  Widget _menuRow(IconData icon, String text) => Row(
+    children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(text)],
+  );
 
-  Widget _timerChip(BuildContext context) {
-    final low = _remaining < 60;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: (low ? kErrorColor : context.colors.primary)
-            .withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.timer_outlined,
-              size: 16, color: low ? kErrorColor : context.colors.primary),
-          const SizedBox(width: 4),
-          Text(formatDuration(max(0, _remaining)),
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: low ? kErrorColor : context.colors.primary)),
-        ],
-      ),
+  Widget _windows(BuildContext context) {
+    final done = _state.answersFor(_topicId);
+    final n = '${_index + 1}', total = '${_questions.length}';
+    return Row(
+      children: [
+        Expanded(
+          child: WindowBar(
+            current: _index,
+            windows: [
+              for (final q in _questions)
+                if (_exam)
+                  _examPicks.containsKey(q.id) ? Win.on : Win.off
+                else
+                  switch (done[q.id]?.right) {
+                    null => Win.off,
+                    true => Win.on,
+                    false => Win.bad,
+                  },
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        Text(
+          '$n / $total',
+          semanticsLabel: context.tr('question_of', {'n': n, 'total': total}),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+      ],
     );
   }
+
+  Widget _timerChip(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: Text(
+      formatDuration(max(0, _remaining)),
+      semanticsLabel:
+          '${context.tr('time')}: ${formatDuration(max(0, _remaining))}',
+      style: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: _remaining < 60 ? const Color(0xFFFF9C8F) : kLamp,
+      ),
+    ),
+  );
 
   Widget _body(BuildContext context) {
     if (_loading) return const QuestionSkeleton();
     if (_error != null) {
       return ErrorView(error: _error!, onRetry: () => _load(force: true));
     }
-    final answered = _answeredCount;
-    final total = _questions.length;
-    final checked = _exam
-        ? null
-        : _state.answersFor(_topicId);
-    final correct = checked?.values.where((r) => r.right).length ?? 0;
     return Column(
       children: [
         if (_fromCache) const OfflineBanner(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
-            children: [
-              Text(context.tr('question_of',
-                  {'n': '${_index + 1}', 'total': '$total'}),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              const Spacer(),
-              if (_exam)
-                Text(context.tr('answered_of',
-                    {'n': '$answered', 'total': '$total'}),
-                    style: TextStyle(color: context.mutedText, fontSize: 13))
-              else ...[
-                const Icon(Icons.check_circle_rounded,
-                    size: 16, color: kSuccessColor),
-                const SizedBox(width: 4),
-                Text('$correct',
-                    style: const TextStyle(
-                        color: kSuccessColor, fontWeight: FontWeight.bold)),
-                const SizedBox(width: 12),
-                const Icon(Icons.cancel_rounded, size: 16, color: kErrorColor),
-                const SizedBox(width: 4),
-                Text('${(checked?.length ?? 0) - correct}',
-                    style: const TextStyle(
-                        color: kErrorColor, fontWeight: FontWeight.bold)),
-              ],
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: total == 0 ? 0 : answered / total),
-            duration: const Duration(milliseconds: 300),
-            builder: (_, v, __) => LinearProgressIndicator(
-              value: v,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
-              backgroundColor: context.colors.surfaceContainerHighest,
-            ),
-          ),
-        ),
         Expanded(
           child: PageView.builder(
             controller: _page,
-            itemCount: total,
+            itemCount: _questions.length,
             onPageChanged: (i) {
               Sfx.tap();
               setState(() => _index = i);
@@ -650,53 +673,64 @@ class _QuizScreenState extends State<QuizScreen> {
     final allDone = _answeredCount == _questions.length;
     return SafeArea(
       top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                OutlinedButton(
-                  onPressed: _index == 0 ? null : () => _goTo(_index - 1),
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(56, 50),
-                      padding: EdgeInsets.zero),
-                  child: Icon(Icons.arrow_back_rounded,
-                      semanticLabel: context.tr('previous')),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: (last || allDone)
-                      ? FilledButton.icon(
-                          onPressed: _finish,
-                          icon: const Icon(Icons.flag_rounded),
-                          label: Text(context.tr('finish')),
-                          style: FilledButton.styleFrom(
-                              backgroundColor: allDone ? kSuccessColor : null),
-                        )
-                      : FilledButton.icon(
-                          onPressed: () => _goTo(_index + 1),
-                          icon: const Icon(Icons.arrow_forward_rounded),
-                          label: Text(context.tr('next_question')),
-                        ),
-                ),
-                if (allDone && !last) ...[
-                  const SizedBox(width: 12),
+      child: Narrow(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(
+                children: [
                   OutlinedButton(
-                    onPressed: () => _goTo(_index + 1),
+                    onPressed: _index == 0 ? null : () => _goTo(_index - 1),
                     style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(56, 50),
-                        padding: EdgeInsets.zero),
-                    child: Icon(Icons.arrow_forward_rounded,
-                        semanticLabel: context.tr('next_question')),
+                      minimumSize: const Size(56, 54),
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: Icon(
+                      Icons.arrow_back_rounded,
+                      semanticLabel: context.tr('previous'),
+                    ),
                   ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: (last || allDone)
+                        ? FilledButton.icon(
+                            onPressed: _finish,
+                            icon: const Icon(Icons.flag_rounded),
+                            label: Text(context.tr('finish')),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: allDone ? context.right : null,
+                              foregroundColor: allDone && context.isDark
+                                  ? kInk
+                                  : null,
+                            ),
+                          )
+                        : FilledButton.icon(
+                            onPressed: () => _goTo(_index + 1),
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            label: Text(context.tr('next_question')),
+                          ),
+                  ),
+                  if (allDone && !last) ...[
+                    const SizedBox(width: 12),
+                    OutlinedButton(
+                      onPressed: () => _goTo(_index + 1),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(56, 54),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: Icon(
+                        Icons.arrow_forward_rounded,
+                        semanticLabel: context.tr('next_question'),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          if (!_exam) const BannerAdBox(),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -723,28 +757,39 @@ class _QuestionGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final answeredColor = exam ? context.colors.primary : kSuccessColor;
+    final answeredColor = exam ? context.colors.primary : context.right;
     return SafeArea(
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(context.tr('all_questions'),
-                  style: context.text.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                context.tr('all_questions'),
+                style: context.text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 14,
                 children: [
-                  _legend(context, answeredColor,
-                      context.tr(exam ? 'legend_answered' : 'legend_right')),
-                  if (!exam) _legend(context, kErrorColor, context.tr('legend_wrong')),
-                  _legend(context, context.colors.outlineVariant,
-                      context.tr('legend_empty')),
+                  _legend(
+                    context,
+                    answeredColor,
+                    context.tr(exam ? 'legend_answered' : 'legend_right'),
+                  ),
+                  if (!exam)
+                    _legend(context, context.wrong, context.tr('legend_wrong')),
+                  _legend(
+                    context,
+                    context.colors.outlineVariant,
+                    context.tr('legend_empty'),
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -758,11 +803,13 @@ class _QuestionGrid extends StatelessWidget {
                       final st = stateOf(i);
                       final color = st == null
                           ? null
-                          : (st ? answeredColor : kErrorColor);
+                          : (st ? answeredColor : context.wrong);
                       return Semantics(
                         button: true,
-                        label: context.tr('question_of',
-                            {'n': '${i + 1}', 'total': '$count'}),
+                        label: context.tr('question_of', {
+                          'n': '${i + 1}',
+                          'total': '$count',
+                        }),
                         child: InkWell(
                           onTap: () => onSelect(i),
                           customBorder: const CircleBorder(),
@@ -780,10 +827,13 @@ class _QuestionGrid extends StatelessWidget {
                                 width: i == current ? 3 : 1.5,
                               ),
                             ),
-                            child: Text('${i + 1}',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: color ?? context.colors.onSurface)),
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: color ?? context.colors.onSurface,
+                              ),
+                            ),
                           ),
                         ),
                       );
@@ -808,14 +858,15 @@ class _QuestionGrid extends StatelessWidget {
   }
 
   Widget _legend(BuildContext context, Color color, String text) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(text, style: TextStyle(fontSize: 12, color: context.mutedText)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 6),
+      Text(text, style: TextStyle(fontSize: 12, color: context.mutedText)),
+    ],
+  );
 }

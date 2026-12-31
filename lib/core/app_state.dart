@@ -1,12 +1,15 @@
 import 'dart:collection';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tests/core/l10n.dart';
 import 'package:flutter_tests/data/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum QuizMode { practice, exam }
+
+/// Poyezdning oʻnta derazasi: kunlik maqsad.
+const kDailyGoal = 10;
 
 class AnswerRecord {
   final int answerId;
@@ -41,24 +44,24 @@ class ResultRecord {
   int get percent => total == 0 ? 0 : (correct * 100 / total).round();
 
   factory ResultRecord.fromJson(Map<String, dynamic> j) => ResultRecord(
-        ref: TopicRef.fromJson(Map<String, dynamic>.from(j['ref'])),
-        mode: QuizMode.values.byName(j['mode']),
-        correct: j['correct'],
-        wrong: j['wrong'],
-        total: j['total'],
-        seconds: j['seconds'],
-        date: DateTime.parse(j['date']),
-      );
+    ref: TopicRef.fromJson(Map<String, dynamic>.from(j['ref'])),
+    mode: QuizMode.values.byName(j['mode']),
+    correct: j['correct'],
+    wrong: j['wrong'],
+    total: j['total'],
+    seconds: j['seconds'],
+    date: DateTime.parse(j['date']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'ref': ref.toJson(),
-        'mode': mode.name,
-        'correct': correct,
-        'wrong': wrong,
-        'total': total,
-        'seconds': seconds,
-        'date': date.toIso8601String(),
-      };
+    'ref': ref.toJson(),
+    'mode': mode.name,
+    'correct': correct,
+    'wrong': wrong,
+    'total': total,
+    'seconds': seconds,
+    'date': date.toIso8601String(),
+  };
 }
 
 class TopicProgress {
@@ -101,7 +104,12 @@ class AppState extends ChangeNotifier {
   bool haptics = true;
   bool autoNext = true;
   bool shuffleAnswers = false;
-  bool reminders = true;
+
+  /// Eslatma vaqti (yarim tundan boshlab daqiqa); null — oʻchirilgan.
+  int? reminderAt;
+
+  /// Tanlangan sinf raqami.
+  int? grade;
   double textScale = 1.0;
   bool onboardingSeen = false;
 
@@ -124,19 +132,27 @@ class AppState extends ChangeNotifier {
   void _load() {
     final p = _prefs;
     themeMode = ThemeMode.values[p.getInt('s.theme') ?? 0];
-    lang = AppLang.values[p.getInt('s.lang') ?? 0];
+    final savedLang = p.getInt('s.lang') ?? 0;
+    lang = savedLang < AppLang.values.length
+        ? AppLang.values[savedLang]
+        : AppLang.uz;
     sound = p.getBool('s.sound') ?? true;
     haptics = p.getBool('s.haptics') ?? true;
     autoNext = p.getBool('s.autoNext') ?? true;
     shuffleAnswers = p.getBool('s.shuffle') ?? false;
-    reminders = p.getBool('s.reminders') ?? true;
+    reminderAt = p.getInt('s.reminderAt');
+    grade = p.getInt('s.grade');
     textScale = p.getDouble('s.textScale') ?? 1.0;
     onboardingSeen = p.getBool('s.onboarding') ?? false;
 
     _readJson('p.answers', (Map j) {
       j.forEach((topic, map) {
-        _answers[int.parse(topic)] = (map as Map).map((q, r) => MapEntry(
-            int.parse(q), AnswerRecord.fromJson(Map<String, dynamic>.from(r))));
+        _answers[int.parse(topic)] = (map as Map).map(
+          (q, r) => MapEntry(
+            int.parse(q),
+            AnswerRecord.fromJson(Map<String, dynamic>.from(r)),
+          ),
+        );
       });
     });
     _readJson('p.totals', (Map j) {
@@ -150,7 +166,8 @@ class AppState extends ChangeNotifier {
     });
     _readJson('p.history', (List j) {
       _history.addAll(
-          j.map((e) => ResultRecord.fromJson(Map<String, dynamic>.from(e))));
+        j.map((e) => ResultRecord.fromJson(Map<String, dynamic>.from(e))),
+      );
     });
     _readJson('p.daily', (Map j) {
       j.forEach((k, v) => _daily[k] = v as int);
@@ -158,6 +175,9 @@ class AppState extends ChangeNotifier {
     _readJson('p.last', (Map j) {
       lastSession = TopicRef.fromJson(Map<String, dynamic>.from(j));
     });
+    grade ??=
+        lastSession?.group.number ??
+        (_history.isEmpty ? null : _history.last.ref.group.number);
     _migrateLegacyAnswers();
   }
 
@@ -187,9 +207,16 @@ class AppState extends ChangeNotifier {
   }
 
   void _saveAnswers() => _prefs.setString(
-      'p.answers',
-      jsonEncode(_answers.map((t, m) => MapEntry(t.toString(),
-          m.map((q, r) => MapEntry(q.toString(), r.toJson()))))));
+    'p.answers',
+    jsonEncode(
+      _answers.map(
+        (t, m) => MapEntry(
+          t.toString(),
+          m.map((q, r) => MapEntry(q.toString(), r.toJson())),
+        ),
+      ),
+    ),
+  );
 
   // ---------- settings setters ----------
   void setThemeMode(ThemeMode v) {
@@ -228,9 +255,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setReminders(bool v) {
-    reminders = v;
-    _prefs.setBool('s.reminders', v);
+  void setReminderAt(int? minutes) {
+    reminderAt = minutes;
+    minutes == null
+        ? _prefs.remove('s.reminderAt')
+        : _prefs.setInt('s.reminderAt', minutes);
+    notifyListeners();
+  }
+
+  void setGrade(int v) {
+    grade = v;
+    _prefs.setInt('s.grade', v);
     notifyListeners();
   }
 
@@ -264,11 +299,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setTopicTotal(int topicId, int total) {
+  /// Mavzuning hozirgi savollari. Serverda yashirilgan savolga berilgan javob
+  /// hisobdan chiqadi, aks holda mavzu yechilmasdan «yakunlangan» boʻlib qoladi.
+  void setTopicQuestions(int topicId, Set<int> ids) {
+    final map = _answers[topicId];
+    if (map != null) {
+      final before = map.length;
+      map.removeWhere((id, _) => !ids.contains(id));
+      if (map.length != before) _saveAnswers();
+    }
+    final total = ids.length;
     if (_topicTotals[topicId] == total) return;
     _topicTotals[topicId] = total;
-    _prefs.setString('p.totals',
-        jsonEncode(_topicTotals.map((k, v) => MapEntry(k.toString(), v))));
+    _prefs.setString(
+      'p.totals',
+      jsonEncode(_topicTotals.map((k, v) => MapEntry(k.toString(), v))),
+    );
     notifyListeners();
   }
 
@@ -298,8 +344,10 @@ class AppState extends ChangeNotifier {
     if (_favorites.remove(ref.topic.id) == null) {
       _favorites[ref.topic.id] = ref;
     }
-    _prefs.setString('p.favorites',
-        jsonEncode(_favorites.values.map((e) => e.toJson()).toList()));
+    _prefs.setString(
+      'p.favorites',
+      jsonEncode(_favorites.values.map((e) => e.toJson()).toList()),
+    );
     notifyListeners();
   }
 
@@ -310,7 +358,9 @@ class AppState extends ChangeNotifier {
     _history.add(r);
     if (_history.length > 300) _history.removeAt(0);
     _prefs.setString(
-        'p.history', jsonEncode(_history.map((e) => e.toJson()).toList()));
+      'p.history',
+      jsonEncode(_history.map((e) => e.toJson()).toList()),
+    );
     if (answeredOutsidePractice > 0) _bumpDaily(answeredOutsidePractice);
     notifyListeners();
   }
@@ -341,9 +391,11 @@ class AppState extends ChangeNotifier {
       totalChecked == 0 ? 0 : (totalCorrect * 100 / totalChecked).round();
 
   int get completedTopics => _answers.entries
-      .where((e) =>
-          (_topicTotals[e.key] ?? 0) > 0 &&
-          e.value.length >= _topicTotals[e.key]!)
+      .where(
+        (e) =>
+            (_topicTotals[e.key] ?? 0) > 0 &&
+            e.value.length >= _topicTotals[e.key]!,
+      )
       .length;
 
   /// Consecutive days (ending today, or yesterday if nothing yet today)
@@ -360,11 +412,12 @@ class AppState extends ChangeNotifier {
   }
 
   int get bestStreak {
-    final days = _daily.entries
-        .where((e) => e.value > 0)
-        .map((e) => DateTime.parse(e.key))
-        .toList()
-      ..sort();
+    final days =
+        _daily.entries
+            .where((e) => e.value > 0)
+            .map((e) => DateTime.parse(e.key))
+            .toList()
+          ..sort();
     var best = 0, run = 0;
     DateTime? prev;
     for (final d in days) {
@@ -376,20 +429,31 @@ class AppState extends ChangeNotifier {
   }
 
   List<Achievement> get achievements => [
-        Achievement('ach_first', Icons.flag_rounded, _history.isNotEmpty),
-        Achievement('ach_perfect', Icons.workspace_premium_rounded,
-            _history.any((r) => r.total >= 5 && r.percent == 100)),
-        Achievement('ach_streak3', Icons.local_fire_department_rounded,
-            bestStreak >= 3),
-        Achievement('ach_streak7', Icons.whatshot_rounded, bestStreak >= 7),
-        Achievement(
-            'ach_q100', Icons.military_tech_rounded, totalAnswered >= 100),
-        Achievement('ach_q500', Icons.emoji_events_rounded, totalAnswered >= 500),
-        Achievement('ach_exam', Icons.verified_rounded,
-            _history.any((r) => r.mode == QuizMode.exam && r.percent >= 80)),
-        Achievement(
-            'ach_topics10', Icons.auto_stories_rounded, completedTopics >= 10),
-      ];
+    Achievement('ach_first', Icons.flag_rounded, _history.isNotEmpty),
+    Achievement(
+      'ach_perfect',
+      Icons.workspace_premium_rounded,
+      _history.any((r) => r.total >= 5 && r.percent == 100),
+    ),
+    Achievement(
+      'ach_streak3',
+      Icons.local_fire_department_rounded,
+      bestStreak >= 3,
+    ),
+    Achievement('ach_streak7', Icons.whatshot_rounded, bestStreak >= 7),
+    Achievement('ach_q100', Icons.military_tech_rounded, totalAnswered >= 100),
+    Achievement('ach_q500', Icons.emoji_events_rounded, totalAnswered >= 500),
+    Achievement(
+      'ach_exam',
+      Icons.verified_rounded,
+      _history.any((r) => r.mode == QuizMode.exam && r.percent >= 80),
+    ),
+    Achievement(
+      'ach_topics10',
+      Icons.auto_stories_rounded,
+      completedTopics >= 10,
+    ),
+  ];
 
   Future<void> resetAllProgress() async {
     _answers.clear();
@@ -398,7 +462,14 @@ class AppState extends ChangeNotifier {
     _daily.clear();
     _favorites.clear();
     lastSession = null;
-    for (final k in ['p.answers', 'p.totals', 'p.history', 'p.daily', 'p.favorites', 'p.last']) {
+    for (final k in [
+      'p.answers',
+      'p.totals',
+      'p.history',
+      'p.daily',
+      'p.favorites',
+      'p.last',
+    ]) {
       await _prefs.remove(k);
     }
     notifyListeners();

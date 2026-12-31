@@ -1,39 +1,28 @@
 import 'dart:async';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tests/core/app_state.dart';
 import 'package:flutter_tests/core/l10n.dart';
-import 'package:flutter_tests/core/services.dart';
+import 'package:flutter_tests/core/reminders.dart';
 import 'package:flutter_tests/core/theme.dart';
 import 'package:flutter_tests/data/api.dart';
-import 'package:flutter_tests/features/splash_screen.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'firebase_options.dart';
+import 'package:flutter_tests/features/onboarding_screen.dart';
+import 'package:flutter_tests/features/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final state = await AppState.load();
   Api.init(state.prefs);
-  try {
-    await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform);
-    if (isMobile) {
-      FlutterError.onError =
-          FirebaseCrashlytics.instance.recordFlutterFatalError;
-      PlatformDispatcher.instance.onError = (error, stack) {
-        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-        return true;
-      };
-    }
-  } catch (e) {
-    debugPrint('Firebase init failed: $e');
-  }
-  unawaited(AdManager.init());
-  unawaited(Reminders.apply(state.reminders));
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Overpass',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
+  unawaited(Reminders.refresh());
   runApp(const SchoolTestsApp());
 }
 
@@ -46,13 +35,13 @@ class SchoolTestsApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) => MaterialApp(
-        title: 'Maktab Testlari',
+        title: translate(state.lang, 'app_name'),
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: state.themeMode,
         locale: state.lang.locale,
-        supportedLocales: AppLang.values.map((l) => l.locale),
+        supportedLocales: AppLang.values.map((l) => l.locale).toSet(),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         scrollBehavior: const MaterialScrollBehavior().copyWith(
           dragDevices: PointerDeviceKind.values.toSet(),
@@ -62,13 +51,14 @@ class SchoolTestsApp extends StatelessWidget {
           final system = mq.textScaler.scale(1);
           return MediaQuery(
             data: mq.copyWith(
-              textScaler:
-                  TextScaler.linear((system * state.textScale).clamp(0.8, 2.0)),
+              textScaler: TextScaler.linear(
+                (system * state.textScale).clamp(0.8, 2.0),
+              ),
             ),
             child: child!,
           );
         },
-        home: const SplashScreen(),
+        home: state.onboardingSeen ? const Shell() : const OnboardingScreen(),
       ),
     );
   }

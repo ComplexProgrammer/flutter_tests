@@ -1,11 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_tests/constants.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tests/core/l10n.dart';
-import 'package:flutter_tests/core/services.dart';
 import 'package:flutter_tests/core/theme.dart';
 import 'package:flutter_tests/data/api.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart' hide AppState;
 
 String mediaUrl(String path) =>
     path.startsWith('http') ? path : '$baseUrl/media/$path';
@@ -16,10 +13,12 @@ class NetImage extends StatelessWidget {
   final BoxFit fit;
   final IconData fallbackIcon;
 
-  const NetImage(this.path,
-      {super.key,
-      this.fit = BoxFit.cover,
-      this.fallbackIcon = Icons.image_outlined});
+  const NetImage(
+    this.path, {
+    super.key,
+    this.fit = BoxFit.cover,
+    this.fallbackIcon = Icons.image_outlined,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +32,9 @@ class NetImage extends StatelessWidget {
       imageUrl: mediaUrl(path),
       fit: fit,
       fadeInDuration: const Duration(milliseconds: 200),
-      placeholder: (_, __) =>
+      placeholder: (_, _) =>
           Container(color: context.colors.surfaceContainerHighest),
-      errorWidget: (_, __, ___) => fallback,
+      errorWidget: (_, _, _) => fallback,
     );
   }
 }
@@ -78,9 +77,12 @@ class ErrorView extends StatelessWidget {
     final key = error is ApiException
         ? (error as ApiException).messageKey
         : 'err_unknown';
-    final offline = error is ApiException &&
-        {ApiError.network, ApiError.timeout}
-            .contains((error as ApiException).error);
+    final offline =
+        error is ApiException &&
+        {
+          ApiError.network,
+          ApiError.timeout,
+        }.contains((error as ApiException).error);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -90,24 +92,29 @@ class ErrorView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: kErrorColor.withValues(alpha: 0.1),
+                color: context.wrong.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 offline ? Icons.wifi_off_rounded : Icons.cloud_off_rounded,
                 size: 40,
-                color: kErrorColor,
+                color: context.wrong,
               ),
             ),
             const SizedBox(height: 16),
-            Text(context.tr(key),
-                textAlign: TextAlign.center,
-                style: context.text.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600)),
+            Text(
+              context.tr(key),
+              textAlign: TextAlign.center,
+              style: context.text.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text(context.tr('err_hint'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.mutedText)),
+            Text(
+              context.tr('err_hint'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.mutedText),
+            ),
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: onRetry,
@@ -128,20 +135,22 @@ class EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 56, color: context.mutedText.withValues(alpha: 0.5)),
-              const SizedBox(height: 12),
-              Text(text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.mutedText, fontSize: 15)),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 56, color: context.mutedText.withValues(alpha: 0.5)),
+          const SizedBox(height: 12),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.mutedText, fontSize: 15),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 /// Pulsing placeholder block used for skeleton loading.
@@ -158,8 +167,9 @@ class Skeleton extends StatefulWidget {
 class _SkeletonState extends State<Skeleton>
     with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900))
-    ..repeat(reverse: true);
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -189,23 +199,25 @@ class OfflineBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: kWarningColor.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
+    margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    decoration: BoxDecoration(
+      color: context.warn.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        Icon(Icons.cloud_off_rounded, size: 18, color: context.warn),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            context.tr('offline_mode'),
+            style: const TextStyle(fontSize: 13),
+          ),
         ),
-        child: Row(
-          children: [
-            const Icon(Icons.cloud_off_rounded, size: 18, color: kWarningColor),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(context.tr('offline_mode'),
-                  style: const TextStyle(fontSize: 13)),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 }
 
 class SearchField extends StatelessWidget {
@@ -213,125 +225,60 @@ class SearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final String hint;
 
-  const SearchField(
-      {super.key,
-      required this.controller,
-      required this.onChanged,
-      required this.hint});
+  const SearchField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    required this.hint,
+  });
 
   @override
   Widget build(BuildContext context) => TextField(
-        controller: controller,
-        onChanged: onChanged,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: const Icon(Icons.search_rounded),
-          suffixIcon: ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (_, v, __) => v.text.isEmpty
-                ? const SizedBox.shrink()
-                : IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    tooltip: context.tr('clear'),
-                    onPressed: () {
-                      controller.clear();
-                      onChanged('');
-                    },
-                  ),
-          ),
-        ),
-      );
+    controller: controller,
+    onChanged: onChanged,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: hint,
+      prefixIcon: const Icon(Icons.search_rounded),
+      suffixIcon: ValueListenableBuilder(
+        valueListenable: controller,
+        builder: (_, v, _) => v.text.isEmpty
+            ? const SizedBox.shrink()
+            : IconButton(
+                icon: const Icon(Icons.close_rounded),
+                tooltip: context.tr('clear'),
+                onPressed: () {
+                  controller.clear();
+                  onChanged('');
+                },
+              ),
+      ),
+    ),
+  );
 }
 
 class SectionTitle extends StatelessWidget {
   final String text;
-  final Widget? trailing;
-  const SectionTitle(this.text, {super.key, this.trailing});
+  final double inset;
+  const SectionTitle(this.text, {super.key, this.inset = 20});
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 12, 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(text,
-                  style: context.text.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700)),
-            ),
-            if (trailing != null) trailing!,
-          ],
-        ),
-      );
+    padding: EdgeInsets.fromLTRB(inset, 20, 12, 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+    ),
+  );
 }
 
-/// Banner ad that takes no space until an ad has actually loaded.
-class BannerAdBox extends StatefulWidget {
-  const BannerAdBox({super.key});
-
-  @override
-  State<BannerAdBox> createState() => _BannerAdBoxState();
-}
-
-class _BannerAdBoxState extends State<BannerAdBox> {
-  static const _unitId = 'ca-app-pub-7773722896374259/1178104271';
-  BannerAd? _ad;
-  bool _loaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!isMobile) return;
-    _ad = BannerAd(
-      size: AdSize.banner,
-      adUnitId: _unitId,
-      request: const AdRequest(),
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          if (mounted) setState(() => _loaded = true);
-        },
-        onAdFailedToLoad: (ad, e) {
-          debugPrint('Banner failed: $e');
-          ad.dispose();
-          _ad = null;
-        },
-      ),
-    )..load();
-  }
-
-  @override
-  void dispose() {
-    _ad?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ad = _ad;
-    if (!_loaded || ad == null) return const SizedBox.shrink();
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        width: double.infinity,
-        height: ad.size.height.toDouble(),
-        child: Center(
-          child: SizedBox(
-            width: ad.size.width.toDouble(),
-            child: AdWidget(ad: ad),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Grade label key + emoji for a percentage.
-(String, String) gradeFor(int percent) => switch (percent) {
-      >= 90 => ('grade_excellent', '🏆'),
-      >= 70 => ('grade_good', '🎉'),
-      >= 50 => ('grade_ok', '👍'),
-      _ => ('grade_low', '💪'),
-    };
+/// Grade label key for a percentage.
+String gradeFor(int percent) => switch (percent) {
+  >= 90 => 'grade_excellent',
+  >= 70 => 'grade_good',
+  >= 50 => 'grade_ok',
+  _ => 'grade_low',
+};
 
 String formatDuration(int seconds) {
   final m = seconds ~/ 60, s = seconds % 60;
